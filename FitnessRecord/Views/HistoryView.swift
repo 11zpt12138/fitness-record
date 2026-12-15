@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HistoryView: View {
     @EnvironmentObject var data: DataStore
@@ -8,6 +9,11 @@ struct HistoryView: View {
     @State private var mode = 0
     @State private var showPicker = false
     @State private var selectedExerciseID: UUID?
+    @State private var backupDoc: JSONBackup?
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var showImportAlert = false
+    @State private var importSucceeded = false
 
     var body: some View {
         NavigationStack {
@@ -25,14 +31,30 @@ struct HistoryView: View {
             .navigationTitle("历史")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    if purchase.isPro {
-                        ShareLink(item: data.exportCSV(), subject: Text("训练记录"), message: Text("导出的 CSV 数据")) {
-                            Image(systemName: "square.and.arrow.up")
+                    Menu {
+                        if purchase.isPro {
+                            ShareLink(item: data.exportCSV(), subject: Text("训练记录"), message: Text("导出的 CSV 数据")) {
+                                Label("导出 CSV", systemImage: "tablecells")
+                            }
+                        } else {
+                            Button { showPaywall = true } label: {
+                                Label("导出 CSV（专业版）", systemImage: "lock")
+                            }
                         }
-                    } else {
-                        Button { showPaywall = true } label: {
-                            Image(systemName: "lock")
+                        Button {
+                            backupDoc = JSONBackup(data: data.exportBackup())
+                            showExporter = true
+                        } label: {
+                            Label("备份数据（JSON）", systemImage: "square.and.arrow.up")
                         }
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Label("从备份恢复", systemImage: "square.and.arrow.down")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 20))
                     }
                 }
             }
@@ -46,6 +68,33 @@ struct HistoryView: View {
             }
             .navigationDestination(for: Workout.self) { workout in
                 WorkoutDetailView(workout: workout)
+            }
+            .fileExporter(
+                isPresented: $showExporter,
+                document: backupDoc,
+                contentType: .json,
+                defaultFilename: "fitness-backup"
+            ) { _ in }
+            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .success(let url):
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    if let raw = try? Data(contentsOf: url), data.importBackup(raw) {
+                        importSucceeded = true
+                    } else {
+                        importSucceeded = false
+                    }
+                    showImportAlert = true
+                case .failure:
+                    importSucceeded = false
+                    showImportAlert = true
+                }
+            }
+            .alert(importSucceeded ? "导入成功" : "导入失败", isPresented: $showImportAlert) {
+                Button("好") {}
+            } message: {
+                Text(importSucceeded ? "训练记录已从备份恢复。" : "这个文件不是有效的训练记录备份，现有数据没有改动。")
             }
         }
     }
@@ -119,15 +168,19 @@ struct HistoryView: View {
                         Spacer()
                     }
                 } else {
-                    List(rows) { row in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(slashDate(row.workout.startTime))　\(weightText(row.heaviest)) 公斤")
-                                .font(.system(size: Metrics.body, weight: .semibold))
-                            Text(row.repsText)
-                                .font(.system(size: Metrics.caption))
-                                .foregroundColor(.secondary)
+                    VStack(spacing: 10) {
+                        trendCard(id: id, rows: rows)
+                            .padding(.horizontal, 16)
+                        List(rows) { row in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(slashDate(row.workout.startTime))　\(weightText(row.heaviest)) 公斤")
+                                    .font(.system(size: Metrics.body, weight: .semibold))
+                                Text(row.repsText)
+                                    .font(.system(size: Metrics.caption))
+                                    .foregroundColor(.secondary)
+                            }
+                            .frame(minHeight: Metrics.minTap + 8)
                         }
-                        .frame(minHeight: Metrics.minTap + 8)
                     }
                 }
             } else {
@@ -142,6 +195,33 @@ struct HistoryView: View {
                 }
             }
         }
+    }
+
+    /// 动作历史顶部的「个人最佳 + 最近几次最大重量趋势」
+    private func trendCard(id: UUID, rows: [ExerciseRecordRow]) -> some View {
+        let trend = rows.reversed().map { $0.heaviest }
+        return VStack(alignment: .leading, spacing: 8) {
+            if let best = data.personalBest(for: id) {
+                HStack {
+                    Label("个人最佳", systemImage: "trophy.fill")
+                        .font(.system(size: Metrics.caption, weight: .semibold))
+                        .foregroundColor(Color("AccentColor"))
+                    Spacer()
+                    Text("\(weightText(best.weight)) 公斤 × \(best.reps) 次")
+                        .font(.system(size: Metrics.body, weight: .semibold))
+                }
+            }
+            if trend.count >= 2 {
+                Text("最近 \(trend.count) 次最大重量")
+                    .font(.system(size: Metrics.caption))
+                    .foregroundColor(.secondary)
+                TrendChartView(values: trend)
+                    .frame(height: 64)
+            }
+        }
+        .padding(12)
+        .background(Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 

@@ -17,10 +17,11 @@ final class StoreManager: ObservableObject {
     private var updatesTask: Task<Void, Never>?
 
     init() {
+        let id = StoreManager.productID
         updatesTask = Task.detached { [weak self] in
             for await result in Transaction.updates {
                 guard case .verified(let transaction) = result else { continue }
-                if transaction.productID == StoreManager.productID {
+                if transaction.productID == id {
                     await transaction.finish()
                     await self?.refreshEntitlement()
                 }

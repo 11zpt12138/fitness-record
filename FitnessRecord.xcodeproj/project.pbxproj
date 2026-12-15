@@ -20,6 +20,12 @@
 		1A000000000000000000004B /* PaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000003B /* PaywallView.swift */; };
 		1A000000000000000000004C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000003C /* Assets.xcassets */; };
 		1A000000000000000000004D /* ExerciseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000003E /* ExerciseLibrary.swift */; };
+		1A0000000000000000000056 /* StickFigureData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000003F /* StickFigureData.swift */; };
+		1A0000000000000000000057 /* RestTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000040 /* RestTimer.swift */; };
+		1A0000000000000000000058 /* BackupDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000004E /* BackupDocument.swift */; };
+		1A0000000000000000000059 /* StickFigureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A000000000000000000004F /* StickFigureView.swift */; };
+		1A000000000000000000005A /* TrendChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000050 /* TrendChartView.swift */; };
+		1A000000000000000000005B /* WorkoutSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000055 /* WorkoutSummaryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +44,12 @@
 		1A000000000000000000003C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1A000000000000000000003D /* FitnessRecord.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = FitnessRecord.storekit; sourceTree = "<group>"; };
 		1A000000000000000000003E /* ExerciseLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLibrary.swift; sourceTree = "<group>"; };
+		1A000000000000000000003F /* StickFigureData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickFigureData.swift; sourceTree = "<group>"; };
+		1A0000000000000000000040 /* RestTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestTimer.swift; sourceTree = "<group>"; };
+		1A000000000000000000004E /* BackupDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupDocument.swift; sourceTree = "<group>"; };
+		1A000000000000000000004F /* StickFigureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickFigureView.swift; sourceTree = "<group>"; };
+		1A0000000000000000000050 /* TrendChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendChartView.swift; sourceTree = "<group>"; };
+		1A0000000000000000000055 /* WorkoutSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSummaryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -67,6 +79,9 @@
 				1A0000000000000000000032 /* Models.swift */,
 				1A000000000000000000003E /* ExerciseLibrary.swift */,
 				1A0000000000000000000033 /* DataStore.swift */,
+				1A000000000000000000003F /* StickFigureData.swift */,
+				1A0000000000000000000040 /* RestTimer.swift */,
+				1A000000000000000000004E /* BackupDocument.swift */,
 				1A0000000000000000000034 /* StoreManager.swift */,
 				1A0000000000000000000013 /* Views */,
 				1A0000000000000000000014 /* Resources */,
@@ -92,6 +107,9 @@
 				1A0000000000000000000039 /* HistoryView.swift */,
 				1A000000000000000000003A /* ExercisePickerView.swift */,
 				1A000000000000000000003B /* PaywallView.swift */,
+				1A000000000000000000004F /* StickFigureView.swift */,
+				1A0000000000000000000050 /* TrendChartView.swift */,
+				1A0000000000000000000055 /* WorkoutSummaryView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -186,6 +204,12 @@
 				1A000000000000000000004A /* ExercisePickerView.swift in Sources */,
 				1A000000000000000000004B /* PaywallView.swift in Sources */,
 				1A000000000000000000004D /* ExerciseLibrary.swift in Sources */,
+				1A0000000000000000000056 /* StickFigureData.swift in Sources */,
+				1A0000000000000000000057 /* RestTimer.swift in Sources */,
+				1A0000000000000000000058 /* BackupDocument.swift in Sources */,
+				1A0000000000000000000059 /* StickFigureView.swift in Sources */,
+				1A000000000000000000005A /* TrendChartView.swift in Sources */,
+				1A000000000000000000005B /* WorkoutSummaryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

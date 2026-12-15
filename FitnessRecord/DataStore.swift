@@ -289,6 +289,58 @@ final class DataStore: ObservableObject {
         save()
     }
 
+    /// 一次训练（含进行中的）的总结：总组数、总容量、用时、刷新个人纪录的动作。
+    /// 必须在 endWorkout() 之前调用，PR 判断会自动排除本场训练。
+    func summary(for workoutID: UUID) -> WorkoutSummary? {
+        guard let workout = workouts.first(where: { $0.id == workoutID }) else { return nil }
+        let records = setRecords.filter { $0.workoutID == workoutID }
+        let volume = records.reduce(0.0) { $0 + $1.weight * Double($1.reps) }
+        let end = workout.endTime ?? Date()
+        let duration = end.timeIntervalSince(workout.startTime)
+
+        var prs: [String] = []
+        for exID in workout.exerciseIDs {
+            let mine = records.filter { $0.exerciseID == exID }
+            guard let myBest = bestSet(mine) else { continue }
+            if let previous = personalBest(for: exID, excludingWorkout: workoutID), isBetter(myBest, than: previous) {
+                prs.append(exerciseName(exID))
+            }
+        }
+
+        return WorkoutSummary(
+            workoutID: workoutID,
+            date: workout.startTime,
+            duration: duration,
+            exerciseCount: workout.exerciseIDs.count,
+            totalSets: records.count,
+            totalVolume: volume,
+            prs: prs
+        )
+    }
+
+    /// 个人最佳：先比重量，同重量再比次数。
+    func personalBest(for exerciseID: UUID, excludingWorkout: UUID? = nil) -> (weight: Double, reps: Int)? {
+        let finishedIDs = Set(finishedWorkouts.map { $0.id })
+        let candidates = setRecords.filter {
+            $0.exerciseID == exerciseID && finishedIDs.contains($0.workoutID) && $0.workoutID != excludingWorkout
+        }
+        return bestSet(candidates)
+    }
+
+    private func bestSet(_ list: [SetRecord]) -> (weight: Double, reps: Int)? {
+        guard var best = list.first.map({ (weight: $0.weight, reps: $0.reps) }) else { return nil }
+        for item in list.dropFirst() {
+            if item.weight > best.weight || (item.weight == best.weight && item.reps > best.reps) {
+                best = (item.weight, item.reps)
+            }
+        }
+        return best
+    }
+
+    private func isBetter(_ a: (weight: Double, reps: Int), than b: (weight: Double, reps: Int)) -> Bool {
+        a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps)
+    }
+
     // MARK: - 自定义动作与导出
 
     /// 新建自定义动作；如果同名动作已经存在（可能上次就建过），直接返回已有的那个，不重复添加。
@@ -304,6 +356,39 @@ final class DataStore: ObservableObject {
         exercises.append(exercise)
         save()
         return exercise
+    }
+
+    /// 整库 JSON 备份（免费功能）：动作库、训练、组记录、进行中的训练都能完整恢复。
+    func exportBackup() -> Data {
+        let snapshot = Snapshot(
+            exercises: exercises,
+            workouts: workouts,
+            setRecords: setRecords,
+            activeWorkoutID: activeWorkoutID,
+            currentExerciseID: currentExerciseID,
+            nextWeight: nextWeight,
+            nextReps: nextReps,
+            libraryVersion: ExerciseLibrary.version,
+            removedExercises: removedExercises
+        )
+        return (try? JSONEncoder().encode(snapshot)) ?? Data()
+    }
+
+    /// 从 JSON 备份恢复，成功返回 true；格式不对时不改动现有数据。
+    @discardableResult
+    func importBackup(_ data: Data) -> Bool {
+        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
+        exercises = snapshot.exercises
+        workouts = snapshot.workouts
+        setRecords = snapshot.setRecords
+        activeWorkoutID = snapshot.activeWorkoutID
+        currentExerciseID = snapshot.currentExerciseID
+        nextWeight = snapshot.nextWeight
+        nextReps = snapshot.nextReps
+        removedExercises = snapshot.removedExercises ?? []
+        _ = migrateLibrary(fromVersion: snapshot.libraryVersion ?? 1)
+        save()
+        return true
     }
 
     func exportCSV() -> String {

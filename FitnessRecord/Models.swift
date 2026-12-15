@@ -84,6 +84,18 @@ struct ExerciseRecordRow: Identifiable {
     var repsText: String { sets.map { String($0.reps) }.joined(separator: " / ") }
 }
 
+/// 一次训练结束后的总结（用于结束训练总结页）
+struct WorkoutSummary: Identifiable {
+    let id = UUID()
+    let workoutID: UUID
+    let date: Date
+    let duration: TimeInterval
+    let exerciseCount: Int
+    let totalSets: Int
+    let totalVolume: Double
+    let prs: [String]
+}
+
 enum AppLimit {
     static func maxExercises(isPro: Bool) -> Int { isPro ? 6 : 2 }
     static func visibleWorkouts(isPro: Bool) -> Int { isPro ? Int.max : 5 }

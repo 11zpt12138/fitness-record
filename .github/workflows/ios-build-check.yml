@@ -5,6 +5,8 @@
 name: iOS 编译检查
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:

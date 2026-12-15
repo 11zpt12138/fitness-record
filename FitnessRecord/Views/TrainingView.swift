@@ -3,6 +3,8 @@ import SwiftUI
 struct TrainingView: View {
     @EnvironmentObject var data: DataStore
 
+    @StateObject private var rest = RestTimer()
+    @State private var completedSummary: WorkoutSummary?
     @State private var showAdjust = false
     @State private var draftWeight: Double = 20
     @State private var draftReps: Int = 10
@@ -36,7 +38,13 @@ struct TrainingView: View {
         }
         .sheet(isPresented: $showAdjust) { adjustSheet }
         .alert("结束训练", isPresented: $showEndConfirm) {
-            Button("结束", role: .destructive) { data.endWorkout() }
+            Button("结束", role: .destructive) {
+                if let workout = data.activeWorkout {
+                    completedSummary = data.summary(for: workout.id)
+                }
+                data.endWorkout()
+                rest.stop()
+            }
             Button("取消", role: .cancel) {}
         } message: {
             Text("本场训练会写入历史，结束后不能继续加组。")
@@ -62,6 +70,9 @@ struct TrainingView: View {
                 exerciseToDelete = nil
             }
             Button("取消", role: .cancel) {}
+        }
+        .sheet(item: $completedSummary) { summary in
+            WorkoutSummaryView(summary: summary)
         }
     }
 
@@ -100,6 +111,9 @@ struct TrainingView: View {
 
             ScrollView {
                 VStack(spacing: Metrics.spacing) {
+                    if let currentID, let exercise = data.exercise(with: currentID) {
+                        postureCard(for: exercise)
+                    }
                     ForEach(workout.exerciseIDs, id: \.self) { id in
                         exerciseCard(id: id, isCurrent: id == currentID)
                     }
@@ -108,6 +122,10 @@ struct TrainingView: View {
             .frame(maxHeight: .infinity)
 
             VStack(spacing: Metrics.spacing) {
+                if rest.isRunning || rest.isFinished {
+                    restBanner
+                }
+
                 addSetButton
 
                 HStack(spacing: Metrics.spacing) {
@@ -188,8 +206,75 @@ struct TrainingView: View {
             }
         })
         .onTapGesture {
-            if !didLongPress { data.addSet() }
+            if !didLongPress {
+                data.addSet()
+                rest.start()
+            }
         }
+    }
+
+    // MARK: - 当前动作的标准姿势示意 + 组间休息
+
+    /// 当前动作的极简火柴人 + 器械示意，随动作切换自动更新
+    private func postureCard(for exercise: Exercise) -> some View {
+        let pattern = StickFigureLibrary.pattern(for: exercise)
+        return HStack(spacing: 10) {
+            StickFigureView(pattern: pattern)
+                .frame(width: 122, height: 92)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(pattern.title) · 标准姿势")
+                    .font(.system(size: Metrics.caption, weight: .semibold))
+                    .foregroundColor(.secondary)
+                Text(pattern.tip)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("示意图，供训练时快速对照")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var restBanner: some View {
+        HStack(spacing: 8) {
+            if rest.isRunning {
+                Image(systemName: "timer")
+                    .foregroundColor(Color("AccentColor"))
+                Text("休息 \(rest.timeText)")
+                    .font(.system(size: Metrics.body, weight: .bold))
+                    .monospacedDigit()
+                Spacer(minLength: 4)
+                Button("-15s") { rest.add(-15) }
+                    .font(.system(size: Metrics.caption, weight: .semibold))
+                    .frame(minWidth: 48, minHeight: 40)
+                Button("+15s") { rest.add(15) }
+                    .font(.system(size: Metrics.caption, weight: .semibold))
+                    .frame(minWidth: 48, minHeight: 40)
+                Button("跳过") { rest.stop() }
+                    .font(.system(size: Metrics.caption, weight: .bold))
+                    .foregroundColor(Color("AccentColor"))
+                    .frame(minWidth: 48, minHeight: 40)
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(Color("AccentColor"))
+                Text("休息结束，开始下一组")
+                    .font(.system(size: Metrics.body, weight: .semibold))
+                Spacer(minLength: 4)
+                Button("知道了") { rest.stop() }
+                    .font(.system(size: Metrics.caption, weight: .bold))
+                    .foregroundColor(Color("AccentColor"))
+                    .frame(minWidth: 56, minHeight: 40)
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 48)
+        .background(Color("AccentColor").opacity(0.10))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private func openAdjust() {

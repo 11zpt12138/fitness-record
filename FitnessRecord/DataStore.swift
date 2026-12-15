@@ -42,6 +42,41 @@ final class DataStore: ObservableObject {
 
     init() {
         load()
+        seedDemoIfNeeded()
+    }
+
+    // MARK: - 演示数据（仅用于云端模拟器自动截图）
+
+    /// 启动参数带 -demo 时，在空数据下生成一份示例，方便自动截图展示姿势卡 / 历史趋势。
+    /// 正常启动（不带参数）完全不会走到这里，真实用户数据不受影响。
+    static let isDemoLaunch = ProcessInfo.processInfo.arguments.contains("-demo")
+
+    private func seedDemoIfNeeded() {
+        guard DataStore.isDemoLaunch, workouts.isEmpty else { return }
+        guard let bench = exercises.first(where: { $0.name == "平板杠铃卧推" })?.id,
+              let squat = exercises.first(where: { $0.name == "杠铃深蹲" })?.id else { return }
+        let now = Date()
+        // 过去三次深蹲，重量递增，用于历史页的趋势图
+        let history: [(Int, Double, Int)] = [(7, 40, 8), (4, 45, 8), (2, 50, 6)]
+        for (daysAgo, weight, reps) in history {
+            let day = Calendar.current.date(byAdding: .day, value: -daysAgo, to: now) ?? now
+            let start = day.addingTimeInterval(-3600 * 3)
+            let w = Workout(date: start, startTime: start, endTime: start.addingTimeInterval(2400), exerciseIDs: [squat])
+            workouts.append(w)
+            for i in 1...3 {
+                setRecords.append(SetRecord(workoutID: w.id, exerciseID: squat, setNumber: i, weight: weight, reps: reps, completedAt: start.addingTimeInterval(Double(i) * 240)))
+            }
+        }
+        // 当前进行中的训练：平板杠铃卧推已有两组
+        let current = Workout(date: now, startTime: now.addingTimeInterval(-600), endTime: nil, exerciseIDs: [bench, squat])
+        workouts.append(current)
+        activeWorkoutID = current.id
+        currentExerciseID = bench
+        for i in 1...2 {
+            setRecords.append(SetRecord(workoutID: current.id, exerciseID: bench, setNumber: i, weight: 60, reps: 10, completedAt: now.addingTimeInterval(Double(i - 2) * 180)))
+        }
+        prepareDefaults()
+        save()
     }
 
     // MARK: - 持久化

@@ -4,7 +4,7 @@ struct ContentView: View {
     @EnvironmentObject var data: DataStore
     @EnvironmentObject var purchase: StoreManager
 
-    @State private var tab = 0
+    @State private var tab = DataStore.isDemoLaunch ? 1 : 0
     @State private var showPaywall = false
 
     var body: some View {

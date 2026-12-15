@@ -1,0 +1,26 @@
+{
+  "products" : [
+    {
+      "displayPrice" : "1.00",
+      "familyShareable" : false,
+      "internalID" : "A1B2C3D4-5E6F-4A7B-8C9D-0E1F2A3B4C5D",
+      "localizations" : [
+        {
+          "description" : "一次买断，永久解锁 6 个动作、完整历史、自定义动作与数据导出。",
+          "displayName" : "专业版终身解锁",
+          "locale" : "zh_CN"
+        }
+      ],
+      "productID" : "com.fitnessrecord.pro.lifetime",
+      "referenceName" : "专业版终身解锁",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "locale" : "zh_CN"
+  },
+  "version" : {
+    "major" : 1,
+    "minor" : 0
+  }
+}

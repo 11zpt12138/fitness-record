@@ -1,0 +1,120 @@
+# 云端 iOS 模拟器预览：不需要 Mac、不需要 Apple 开发者账号、不需要任何密钥。
+# 推到 GitHub 后，GitHub 的云端 Mac 会：编译 → 启动一台 iPhone 模拟器 → 安装并打开 App → 截图（浅色/深色）并录一小段启动视频。
+# 在 Windows 浏览器里打开这次运行的 Artifacts，就能直接看到模拟器里的画面。
+# 说明见《发布到iPhone指南.md》。
+
+name: iOS 模拟器预览
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-simulator-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 显示 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 选择一台 iPhone 模拟器
+        id: sim
+        run: |
+          LIST=$(xcrun simctl list devices available)
+          UDID=$(echo "$LIST" | sed -nE 's/^[[:space:]]+iPhone[^\(]*\(([0-9A-Fa-f-]{36})\) \(.*\)$/\1/p' | head -1)
+          if [ -z "$UDID" ]; then
+            echo "没有找到可用的 iPhone 模拟器："
+            echo "$LIST"
+            exit 1
+          fi
+          NAME=$(echo "$LIST" | grep "$UDID" | sed -E 's/^[[:space:]]+//; s/ \(.*$//')
+          echo "使用模拟器：$NAME ($UDID)"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: 启动模拟器
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: 模拟器编译（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project FitnessRecord.xcodeproj \
+            -scheme FitnessRecord \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee build.log
+
+      - name: 安装到模拟器
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          if [ -z "$APP" ]; then
+            echo "没有找到编译出来的 .app"
+            exit 1
+          fi
+          echo "安装：$APP"
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: 打开 App 并截图（浅色 + 深色）
+        timeout-minutes: 3
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          mkdir -p preview
+          xcrun simctl status_bar "$UDID" override \
+            --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100 || true
+          xcrun simctl ui "$UDID" appearance light || true
+          xcrun simctl launch "$UDID" com.fitnessrecord.app
+          sleep 6
+          xcrun simctl io "$UDID" screenshot preview/01-home-light.png
+          xcrun simctl ui "$UDID" appearance dark || true
+          sleep 2
+          xcrun simctl io "$UDID" screenshot preview/02-home-dark.png
+          xcrun simctl ui "$UDID" appearance light || true
+          ls -la preview
+
+      - name: 录一段启动过程（可选，失败不影响截图）
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl terminate "$UDID" com.fitnessrecord.app || true
+          xcrun simctl io "$UDID" recordVideo --codec=h264 preview/launch.mp4 &
+          REC=$!
+          sleep 2
+          xcrun simctl launch "$UDID" com.fitnessrecord.app
+          sleep 6
+          kill -INT "$REC" || true
+          wait "$REC" || true
+          ls -la preview
+
+      - name: 编译失败时打印最后 80 行日志
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            tail -n 80 build.log
+          fi
+
+      - name: 上传模拟器截图 / 录屏 / 编译日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-preview
+          path: |
+            preview/
+            build.log
+          if-no-files-found: warn
+          retention-days: 30

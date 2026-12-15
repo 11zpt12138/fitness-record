@@ -1,0 +1,30 @@
+# 免费编译检查：不需要 Apple 开发者账号、不需要任何密钥。
+# 推到 GitHub 后自动在云端 Mac 上编译一次，用来发现 Swift 编译错误。
+# 说明见《发布到iPhone指南.md》。
+
+name: iOS 编译检查
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 显示 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 模拟器编译（不签名）
+        run: |
+          xcodebuild build \
+            -project FitnessRecord.xcodeproj \
+            -scheme FitnessRecord \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO

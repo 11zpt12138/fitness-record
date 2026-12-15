@@ -1,0 +1,73 @@
+# 免费自签安装用：在云端 Mac 上编译出「未签名 IPA」，供 Windows 上的 Sideloadly / AltStore 用免费 Apple ID 签名后装进 iPhone。
+# 用法与限制见《安装到iPhone-免费自签.md》。
+# 说明：未签名 IPA 不能直接装，必须由签名工具用你自己的 Apple ID 重签；免费 Apple ID 签出的 App 7 天过期。
+
+name: 生成未签名 IPA（免费自签用）
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ios-unsigned-ipa.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unsigned-ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 显示 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 编译真机版本（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project FitnessRecord.xcodeproj \
+            -scheme FitnessRecord \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee build-ipa.log
+
+      - name: 打包成未签名 IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          if [ -z "$APP" ]; then
+            echo "没有找到 Release-iphoneos 下的 .app"
+            find build -name '*.app' -maxdepth 6
+            exit 1
+          fi
+          echo "App: $APP"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qry FitnessRecord-unsigned.ipa Payload
+          ls -la FitnessRecord-unsigned.ipa
+          /usr/bin/unzip -l FitnessRecord-unsigned.ipa | head -20
+
+      - name: 编译失败时打印最后 80 行日志
+        if: failure()
+        run: |
+          if [ -f build-ipa.log ]; then tail -n 80 build-ipa.log; fi
+
+      - name: 上传未签名 IPA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: |
+            FitnessRecord-unsigned.ipa
+            build-ipa.log
+          if-no-files-found: warn
+          retention-days: 30

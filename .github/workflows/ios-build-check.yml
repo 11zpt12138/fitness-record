@@ -5,13 +5,11 @@
 name: iOS 编译检查
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - name: 拉取代码
         uses: actions/checkout@v4

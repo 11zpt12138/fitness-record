@@ -28,16 +28,33 @@ jobs:
       - name: 选择一台 iPhone 模拟器
         id: sim
         run: |
-          LIST=$(xcrun simctl list devices available)
-          UDID=$(echo "$LIST" | sed -nE 's/^[[:space:]]+iPhone[^\(]*\(([0-9A-Fa-f-]{36})\) \(.*\)$/\1/p' | head -1)
-          if [ -z "$UDID" ]; then
-            echo "没有找到可用的 iPhone 模拟器："
-            echo "$LIST"
-            exit 1
-          fi
-          NAME=$(echo "$LIST" | grep "$UDID" | sed -E 's/^[[:space:]]+//; s/ \(.*$//')
-          echo "使用模拟器：$NAME ($UDID)"
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, subprocess, sys
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))
+          best = None
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if not d.get("isAvailable", False):
+                      continue
+                  name = d.get("name", "")
+                  if not name.startswith("iPhone"):
+                      continue
+                  # 优先选名字里不带 Pro / Max / Plus / SE 的标准款，屏幕尺寸更适合展示
+                  score = 0 if name in ("iPhone 16", "iPhone 16e", "iPhone 15", "iPhone 14", "iPhone 17") else 1
+                  key = (score, runtime)
+                  if best is None or key < best[0]:
+                      best = (key, d)
+          if best is None:
+              print("没有找到可用的 iPhone 模拟器，可用列表：", file=sys.stderr)
+              print(json.dumps(data.get("devices", {}), ensure_ascii=False)[:4000], file=sys.stderr)
+              sys.exit(1)
+          d = best[1]
+          print("使用模拟器：%s (%s)" % (d["name"], d["udid"]), file=sys.stderr)
+          print("udid=%s" % d["udid"])
+          print("name=%s" % d["name"])
+          PY
 
       - name: 启动模拟器
         run: |
